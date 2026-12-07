@@ -1375,7 +1375,20 @@ void PropertyLoadBootDefaults() {
 
     if (SPOOF_SAFETYNET) {
       if (!IsRecoveryMode()) {
-        SetSafetyNetProps();
+        // The vendor_init subcontext re-runs property derivation, and thus this
+        // spoof, for every context. The main init context (u:r:init:s0) already
+        // established these values, and vendor_init may not set build_prop etc.,
+        // so the subcontext pass only produces denial spam at every boot. Skip
+        // it there (kVendorContext in subcontext.h).
+        char* con = nullptr;
+        bool in_vendor_subcontext = false;
+        if (getcon(&con) == 0 && con != nullptr) {
+            in_vendor_subcontext = (strncmp(con, "u:r:vendor_init:s0", 18) == 0);
+            freecon(con);
+        }
+        if (!in_vendor_subcontext) {
+          SetSafetyNetProps();
+        }
       }
     }
 
